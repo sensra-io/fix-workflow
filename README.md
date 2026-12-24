@@ -38,8 +38,8 @@ Renovate bump this line. If your organization allows only selected actions and r
 - **fix** can only read the repository (`contents: read`) and keeps no git credentials. Claude Code runs with no shell and no web access. It may read and edit
   files inside the checkout only, never `.git`, `.github`, hooks or credential files, and it can call two Sensra tools: read the requests and report on each one.
   It refuses to start if a symbolic link points outside the repository. A plain step then saves the change as a patch.
-- **publish** runs no AI. It refuses a patch that touches git, CI, hook or credential files, adds a symbolic link, a secret, an address on a new host or a
-  long encoded string. Then it pushes the change to a new `sensra/fix-<number>` branch, opens a pull request, waits for your preview and tells Sensra.
+- **publish** runs no AI. It refuses a patch that touches git, CI, hook or credential files, adds a symbolic link, a secret, code that
+  reads private settings (environment variables), an address on a new host or a long encoded string. Then it pushes the change to a new `sensra/fix-<number>` branch, opens a pull request, waits for your preview and tells Sensra.
 
 Nothing is merged for you. Every change arrives as a pull request a person merges.
 
