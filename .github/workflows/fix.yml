@@ -181,11 +181,17 @@ jobs:
           echo "::add-mask::$token"
           [[ "$token" =~ ^sfx_[A-Za-z0-9_-]{43}$ ]] || { echo "::error::This run has no Sensra token. Start it from Sensra."; exit 1; }
           [[ "$BATCH" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ && "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No batch or commit."; exit 1; }
-          preview=""
+          # A host's dashboard is not the preview: with its deployment reports off, Vercel's commit status links to vercel.com.
+          dash='^https://(vercel[.]com|app[.]netlify[.]com|dash[.]cloudflare[.]com)/'
+          preview=""; only_dash=0
           for i in $(seq 1 75); do
-            preview="$(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$SHA&per_page=20" --jq '.[].statuses_url' | while read -r u; do gh api "$u?per_page=10" --jq '[.[] | select(.state == "success") | (.environment_url // .target_url // empty)][0] // empty'; done | grep -m1 '^https://' || true)"
-            [ -z "$preview" ] && preview="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq '[.statuses[] | select(.state == "success" and (.context | test("deploy|preview|netlify|vercel|pages"; "i"))) | .target_url][0] // empty' | grep -m1 '^https://' || true)"
+            preview="$(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$SHA&per_page=20" --jq '.[].statuses_url' | while read -r u; do gh api "$u?per_page=10" --jq '[.[] | select(.state == "success") | (.environment_url // .target_url // empty)][0] // empty'; done | grep '^https://' | grep -Ev -m1 "$dash" || true)"
             [ -n "$preview" ] && break
+            links="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq '.statuses[] | select(.state == "success" and (.context | test("deploy|preview|netlify|vercel|pages"; "i"))) | .target_url // empty' | grep '^https://' || true)"
+            preview="$(echo "$links" | grep '^https://' | grep -Ev -m1 "$dash" || true)"
+            [ -n "$preview" ] && break
+            if echo "$links" | grep -Eq "$dash"; then only_dash=$((only_dash + 1)); fi
+            [ "$only_dash" -ge 9 ] && { echo "::error::The site is deployed, but GitHub was not told the preview's address. On Vercel: open the project, Settings, Git, turn on deployment_status Events, then start the run again from Sensra."; exit 1; }
             sleep 20
           done
           [ -n "$preview" ] || { echo "::error::No preview deployment within 25 minutes."; exit 1; }
