@@ -1,7 +1,7 @@
 # Sensra AI fix workflow
 
 Sensra lets a team mark what should change on their website. With **Fix with AI on GitHub**, Sensra sends those requests to Claude Code in the team's own
-GitHub repository, with their own Anthropic key. Claude Code edits the files, and the change arrives as a pull request that a person reviews and merges.
+GitHub repository, with their own Claude plan or Anthropic key. Claude Code edits the files, and the change arrives as a pull request that a person reviews and merges.
 
 This repository holds the workflow that does the work: `.github/workflows/fix.yml`. It is a reusable workflow. You don't copy it into your repository.
 
@@ -23,18 +23,21 @@ jobs:
       origin: "https://sensra.io"
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
 It calls this workflow at one fixed commit, so the code that runs in your repository changes only when you commit a new SHA. You can read that exact
 commit before you do. Sensra starts the file with a `repository_dispatch` event when your team presses Fix with AI, and every job here runs only when the
-event carries your file's `SENSRA_LINK`. The file passes one secret by name, never all of them.
+event carries your file's `SENSRA_LINK`. The file passes two secrets by name, never all of them.
+Save one of the two: a token of your Claude plan (from `claude setup-token`) or an API key. If both are saved, the API key is used.
 
 Only use a SHA that Sensra gives you in its setup page. Sensra refuses to start a file pinned to any other commit, so don't let Dependabot or
 Renovate bump this line. If your organization allows only selected actions and reusable workflows, add this repository to that list.
 
 ## What each job may do
 
-- **test** has no repository permissions. It only tells Sensra whether the `ANTHROPIC_API_KEY` secret is set. Sensra never sees the key.
+- **test** runs no AI and reads no code. It tells Sensra which of the two secrets is set, never the secret, and whether GitHub Actions may open pull requests.
+  To find that out it asks for a pull request between two branches that don't exist (`pull-requests: write`), so nothing is ever opened.
 - **fix** can only read the repository (`contents: read`) and keeps no git credentials. Claude Code runs with no shell and no web access. It may read and edit
   files inside the checkout only, never `.git`, `.github`, hooks or credential files, and it can call two Sensra tools: read the requests and report on each one.
   It refuses to start if a symbolic link points outside the repository. A plain step then saves the change as a patch.
