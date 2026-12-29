@@ -36,13 +36,20 @@ Renovate bump this line. If your organization allows only selected actions and r
 
 ## What each job may do
 
-- **test** runs no AI and reads no code. It tells Sensra which of the two secrets is set, never the secret, and whether GitHub Actions may open pull requests.
-  To find that out it asks for a pull request between two branches that don't exist (`pull-requests: write`), so nothing is ever opened.
+- **test** runs no AI, reads no code and has no permissions. It tells Sensra which of the two secrets is set, never the secret.
 - **fix** can only read the repository (`contents: read`) and keeps no git credentials. Claude Code runs with no shell and no web access. It may read and edit
-  files inside the checkout only, never `.git`, `.github`, hooks or credential files, and it can call two Sensra tools: read the requests and report on each one.
-  It refuses to start if a symbolic link points outside the repository. A plain step then saves the change as a patch.
-- **publish** runs no AI. It refuses a patch that touches git, CI, hook or credential files, adds a symbolic link, a secret, code that
-  reads private settings (environment variables), an address on a new host or a long encoded string. Then it pushes the change to a new `sensra/fix-<number>` branch, opens a pull request, waits for your preview and tells Sensra.
+  files inside the checkout only, never `.git`, `.github`, hooks, credential files or build and dependency files, and it can call two Sensra tools: read the
+  requests and report on each one. It refuses to start if a symbolic link points outside the repository. A plain step then writes the change as a patch and
+  checks it. A change that would be refused is never uploaded.
+- **publish** runs no AI. It checks the patch again and refuses one that touches git, CI, hook or credential files or files that build the site or list its
+  dependencies (such as `package.json`, a framework's config file or `vercel.json`), adds a symbolic link, a secret, code that reads private settings
+  (environment variables), an address on a new host or a long encoded string. Then it pushes the change to a new `sensra/fix-<number>` branch, opens a pull request,
+  waits for your preview and tells Sensra.
+
+## Previews run before anyone has read the change
+
+Your host builds the new branch as soon as it is pushed, so the changed code runs before a person has looked at it. The checks above narrow what it can be, but
+they can't prove it is safe. Give preview builds no settings or access you would not want new code to have.
 
 Nothing is merged for you. Every change arrives as a pull request a person merges.
 
